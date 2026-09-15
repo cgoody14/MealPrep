@@ -87,7 +87,12 @@ export async function unsubscribeFromPush() {
 
 // Fire-and-forget notification to the rest of the household. Never throws.
 export function notifyHousehold(type, payload = {}) {
-  supabase.functions
-    .invoke('notify-household', { body: { type, ...payload } })
-    .catch(() => {})
+  supabase.auth.getSession().then(({ data: { session } }) => {
+    if (!session) return
+    fetch('/api/notify-household', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ type, ...payload }),
+    }).catch(() => {})
+  }).catch(() => {})
 }
