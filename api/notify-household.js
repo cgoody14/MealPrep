@@ -14,14 +14,14 @@ const VAPID_PUBLIC = process.env.VAPID_PUBLIC_KEY || ''
 const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY || ''
 const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:noreply@rouxlo.com'
 
-function buildMessage(type, actor, mealName) {
+function buildMessage(type, actor, mealName, mealId) {
   switch (type) {
     case 'new_recipe':
-      return { title: `🍳 ${actor} added a recipe`, body: mealName || 'A new recipe was added' }
+      return { title: `🍳 ${actor} added a recipe`, body: mealName || 'A new recipe was added', url: mealId ? `/?recipe=${mealId}` : '/' }
     case 'week_meal':
-      return { title: `📅 ${actor} planned a meal`, body: mealName ? `${mealName} · This Week` : 'Added to This Week' }
+      return { title: `📅 ${actor} planned a meal`, body: mealName ? `${mealName} · This Week` : 'Added to This Week', url: '/week' }
     case 'member_join':
-      return { title: `👋 ${actor} joined your household`, body: 'Say hi and start sharing recipes.' }
+      return { title: `👋 ${actor} joined your household`, body: 'Say hi and start sharing recipes.', url: '/' }
     default:
       return null
   }
@@ -41,7 +41,7 @@ export default async function handler(req, res) {
   const { data: { user }, error: authErr } = await anon.auth.getUser(auth.slice(7))
   if (authErr || !user) return res.status(401).json({ error: 'Invalid session' })
 
-  const { type, mealName } = req.body || {}
+  const { type, mealName, mealId } = req.body || {}
 
   const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
 
@@ -54,7 +54,7 @@ export default async function handler(req, res) {
   if (!me?.household_id) return res.status(200).json({ sent: 0 })
 
   const actorName = me.display_name || (user.email ? user.email.split('@')[0] : 'Someone')
-  const msg = buildMessage(type, actorName, mealName)
+  const msg = buildMessage(type, actorName, mealName, mealId)
   if (!msg) return res.status(400).json({ error: 'Unknown type' })
 
   // Other members of the household.
@@ -75,7 +75,7 @@ export default async function handler(req, res) {
 
   if (!subs || subs.length === 0) return res.status(200).json({ sent: 0 })
 
-  const payload = JSON.stringify({ title: msg.title, body: msg.body, url: '/' })
+  const payload = JSON.stringify({ title: msg.title, body: msg.body, url: msg.url || '/' })
 
   let sent = 0
   await Promise.all(subs.map(async (s) => {

@@ -109,7 +109,7 @@ export function useMeals() {
       throw addError
     }
     // Notify other household members (fire-and-forget).
-    notifyHousehold('new_recipe', { mealName: data[0]?.name })
+    notifyHousehold('new_recipe', { mealName: data[0]?.name, mealId: data[0]?.id })
     await fetchMeals()
     return data[0]
   }

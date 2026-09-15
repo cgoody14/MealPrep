@@ -1,5 +1,5 @@
-import { useState, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useMemo, useEffect } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import MealCard from '../components/MealCard'
 import MealDetail from '../components/MealDetail'
 import MealForm from '../components/MealForm'
@@ -36,6 +36,20 @@ export default function Rolodex({ meals, loading, addMeal, updateMeal, deleteMea
   const [reimportUrl, setReimportUrl] = useState('')
 
   const weekMealIds = new Set((weekMeals || []).map(wm => wm.meal_id))
+
+  // Deep-link: a "recipe added" notification opens /?recipe=<id> — open that
+  // recipe's detail once meals are loaded, then clear the param.
+  const [searchParams, setSearchParams] = useSearchParams()
+  useEffect(() => {
+    const rid = searchParams.get('recipe')
+    if (!rid || !meals?.length) return
+    const m = meals.find(x => String(x.id) === String(rid))
+    if (m) setDetailMeal(m)
+    const next = new URLSearchParams(searchParams)
+    next.delete('recipe')
+    setSearchParams(next, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, meals])
 
   // Only show tags that exist on at least one meal
   const availableTags = useMemo(() => {
