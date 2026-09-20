@@ -6,4 +6,4 @@
 // nutrition, shopping list — picks up the new model. See the current list at
 // https://console.groq.com/docs/models
 export const AI_TEXT_MODEL = 'openai/gpt-oss-120b'   // text: extraction, generation, editing
-export const AI_VISION_MODEL = 'qwen/qwen3.6-27b'    // image/OCR: photo import
+export const AI_VISION_MODEL = 'qwen/qwen3.8-27b'    // image/OCR: photo import
