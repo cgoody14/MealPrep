@@ -639,10 +639,18 @@ button {
 .ing-input-row {
   display: flex;
   gap: 8px;
+  align-items: flex-start;
 }
 
 .ing-input-row .form-input {
   flex: 1;
+}
+
+.ing-input-textarea {
+  resize: vertical;
+  min-height: 42px;
+  font-family: inherit;
+  line-height: 1.4;
 }
 
 .range-input {
@@ -682,6 +690,25 @@ button {
   white-space: normal;
   word-break: break-word;
   max-width: 100%;
+}
+
+/* Ingredients added/adjusted since import */
+.chip-new {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
+  color: var(--accent2);
+  font-weight: 600;
+}
+.chip-new-dot {
+  color: var(--accent);
+  font-size: 10px;
+}
+.ing-new-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--accent2);
+  margin-bottom: 6px;
 }
 
 .chip-more {

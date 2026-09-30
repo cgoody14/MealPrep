@@ -144,6 +144,9 @@ export default function Rolodex({ meals, loading, addMeal, updateMeal, deleteMea
   const handleUrlImport = async (data) => {
     setImportError('')
     await addMeal(data)
+    // Surface the just-added recipe at the top of the grid.
+    setActiveTag('All')
+    setSort('added')
   }
 
   return (

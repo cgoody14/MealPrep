@@ -31,9 +31,20 @@ export default function MealDetail({ meal, onClose, inWeek, onAddToWeek, onDelet
   const touchStartX = useRef(0)
 
   const originalServings = meal.servings || null
+
+  // Ingredients added/changed since import (baseline = original_ingredients).
+  // Reorder new-first on the RAW list, then scale so order is preserved and
+  // the leading `newCount` items can be marked "New".
+  const baseline = meal.original_ingredients || null
+  const isNewIng = (ing) => !!baseline && !baseline.includes(ing)
+  const rawIngredients = meal.ingredients || []
+  const orderedRaw = baseline
+    ? [...rawIngredients].sort((a, b) => (isNewIng(b) ? 1 : 0) - (isNewIng(a) ? 1 : 0))
+    : rawIngredients
+  const newCount = orderedRaw.filter(isNewIng).length
   const displayIngredients = scaledServings && originalServings
-    ? scaleIngredients(meal.ingredients || [], originalServings, scaledServings)
-    : (meal.ingredients || [])
+    ? scaleIngredients(orderedRaw, originalServings, scaledServings)
+    : orderedRaw
 
   const days = daysSince(meal.last_made)
   const steps = parseSteps(meal.instructions)
@@ -234,9 +245,15 @@ export default function MealDetail({ meal, onClose, inWeek, onAddToWeek, onDelet
                   </div>
                 )}
               </div>
+              {newCount > 0 && (
+                <div className="ing-new-label">✦ added or adjusted</div>
+              )}
               <div className="chip-row">
                 {displayIngredients.map((ing, i) => (
-                  <span key={i} className="chip">{ing}</span>
+                  <span key={i} className={`chip${i < newCount ? ' chip-new' : ''}`}>
+                    {i < newCount && <span className="chip-new-dot" aria-hidden="true">✦</span>}
+                    {ing}
+                  </span>
                 ))}
               </div>
             </div>

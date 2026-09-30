@@ -84,11 +84,13 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
     setField('ingredients', preview.ingredients.filter(i => i !== ing))
 
   const addIngredient = () => {
-    const val = ingInput.trim()
-    if (!val) return
-    if (!preview.ingredients.includes(val)) {
-      setField('ingredients', [...preview.ingredients, val])
+    if (!ingInput.trim()) return
+    const parts = ingInput.split(/[\n,]+/).map(s => s.trim()).filter(Boolean)
+    const merged = [...preview.ingredients]
+    for (const p of parts) {
+      if (!merged.some(i => i.toLowerCase() === p.toLowerCase())) merged.push(p)
     }
+    setField('ingredients', merged)
     setIngInput('')
   }
 

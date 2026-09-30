@@ -118,12 +118,23 @@ export default function MealForm({ initial, onSave, onClose, existingMeals = [] 
     setDupWarning(dup ? `A recipe named "${dup.name}" already exists in your Recipes.` : '')
   }
 
-  const addIngredient = () => {
-    const val = ingInput.trim()
-    if (!val) return
-    if (!form.ingredients.includes(val)) {
-      set('ingredients', [...form.ingredients, val])
+  // Split one or many ingredients (comma- or newline-separated), trim, drop
+  // blanks, dedupe against what's already there. Returns the merged list.
+  const mergeIngredients = (existing, raw) => {
+    const parts = String(raw || '')
+      .split(/[\n,]+/)
+      .map(s => s.trim())
+      .filter(Boolean)
+    const out = [...existing]
+    for (const p of parts) {
+      if (!out.some(i => i.toLowerCase() === p.toLowerCase())) out.push(p)
     }
+    return out
+  }
+
+  const addIngredient = () => {
+    if (!ingInput.trim()) return
+    set('ingredients', mergeIngredients(form.ingredients, ingInput))
     setIngInput('')
   }
 
@@ -199,12 +210,16 @@ export default function MealForm({ initial, onSave, onClose, existingMeals = [] 
       }
       // Backward compat: photo_url = first URL
       const photo_url = photo_urls[0] ?? null
+      // Commit any ingredient still typed in the box (not yet "Add"ed).
+      const finalIngredients = ingInput.trim()
+        ? mergeIngredients(form.ingredients, ingInput)
+        : form.ingredients
       await onSave({
         name: form.name.trim() || initial?.name || '',
         rating: form.rating ?? 3,
         last_made: form.last_made || null,
         times_made: form.times_made !== '' ? Math.max(0, Number(form.times_made)) : 0,
-        ingredients: form.ingredients,
+        ingredients: finalIngredients,
         notes: form.notes.trim(),
         instructions: form.instructions.trim(),
         tags: form.tags,
@@ -375,15 +390,17 @@ export default function MealForm({ initial, onSave, onClose, existingMeals = [] 
           <div className="form-group">
             <label className="form-label">Ingredients</label>
             <div className="ing-input-row">
-              <input
-                className="form-input"
+              <textarea
+                className="form-input ing-input-textarea"
                 value={ingInput}
                 onChange={e => setIngInput(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addIngredient() } }}
-                placeholder="Type ingredient + Enter"
+                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addIngredient() } }}
+                placeholder="Add ingredients — one per line or comma-separated"
+                rows={2}
               />
               <button type="button" className="btn btn-secondary btn-sm" onClick={addIngredient}>Add</button>
             </div>
+            <div className="form-hint">Enter to add · Shift+Enter for a new line · paste a whole list at once</div>
             {form.ingredients.length > 0 && (
               <div className="chip-row" style={{ marginTop: 8 }}>
                 {form.ingredients.map(ing => (
