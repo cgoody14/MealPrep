@@ -94,6 +94,23 @@ const SECTIONS = [
     ]
   },
   {
+    title: 'Using Claude with Rouxlo',
+    items: [
+      {
+        q: 'Can I use Claude to create and save recipes to Rouxlo?',
+        a: <>Yes. Rouxlo can connect to <strong>Claude</strong> so you can ask Claude to invent, adjust, scale, and plan recipes in conversation and have them saved straight into your Rouxlo — respecting your plan's recipe limit. For example: <em>"invent a weeknight chicken tikka and save it to Rouxlo," "scale my Chicken Piccata to 6 servings," "add it to this week," "list my recipes."</em></>
+      },
+      {
+        q: 'How do I connect Claude to Rouxlo?',
+        a: <>Open <strong>Settings → Connect to Claude → Generate connection token</strong> and copy the token (it's shown only once). In <strong>Claude Code</strong>, run the command shown there: <code>claude mcp add --transport http rouxlo https://rouxlo.com/api/mcp --header "Authorization: Bearer YOUR_TOKEN"</code>. In <strong>Claude Desktop</strong>, add a remote MCP server with URL <code>https://rouxlo.com/api/mcp</code> and an <code>Authorization: Bearer YOUR_TOKEN</code> header. Then just ask Claude to work with your recipes.</>
+      },
+      {
+        q: 'Is the connection secure? Can I revoke it?',
+        a: <>Yes. Your token is stored only as a secure hash (never in plain text), works only for your own household, and can't exceed your plan limits. You can <strong>revoke</strong> any token anytime in <strong>Settings → Connect to Claude</strong> — the connection stops working immediately.</>
+      },
+    ]
+  },
+  {
     title: 'App basics',
     items: [
       {
