@@ -3,6 +3,9 @@ import { supabase } from '../supabase'
 import { pushSupported, getPushEnabled, subscribeToPush, unsubscribeFromPush } from '../lib/push'
 
 const APP_URL = import.meta.env.VITE_APP_URL || 'https://rouxlo.com'
+// Canonical host for the MCP endpoint: rouxlo.com 308-redirects to www, and
+// MCP clients don't follow that redirect, so always use the www host here.
+const MCP_URL = 'https://www.rouxlo.com/api/mcp'
 const SHARE_TEXT = `Check out Rouxlo — a personal recipe collection and meal planner. ${APP_URL}`
 
 export default function HouseholdModal({
@@ -333,9 +336,9 @@ export default function HouseholdModal({
                   </div>
                   <div className="mcp-connect-steps">
                     <div className="hh-code-label">In Claude Code, run:</div>
-                    <code className="mcp-cmd">claude mcp add --transport http rouxlo {APP_URL}/api/mcp --header "Authorization: Bearer {newToken}"</code>
+                    <code className="mcp-cmd">claude mcp add --transport http rouxlo {MCP_URL} --header "Authorization: Bearer {newToken}"</code>
                     <div className="hh-code-hint" style={{ marginTop: 6 }}>
-                      Server URL: <code>{APP_URL}/api/mcp</code> · Auth header: <code>Authorization: Bearer &lt;token&gt;</code>
+                      Server URL: <code>{MCP_URL}</code> · Auth header: <code>Authorization: Bearer &lt;token&gt;</code>
                     </div>
                   </div>
                 </div>

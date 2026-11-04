@@ -102,7 +102,7 @@ const SECTIONS = [
       },
       {
         q: 'How do I connect Claude to Rouxlo?',
-        a: <>Open <strong>Settings → Connect to Claude → Generate connection token</strong> and copy the token (it's shown only once). In <strong>Claude Code</strong>, run the command shown there: <code>claude mcp add --transport http rouxlo https://rouxlo.com/api/mcp --header "Authorization: Bearer YOUR_TOKEN"</code>. In <strong>Claude Desktop</strong>, add a remote MCP server with URL <code>https://rouxlo.com/api/mcp</code> and an <code>Authorization: Bearer YOUR_TOKEN</code> header. Then just ask Claude to work with your recipes.</>
+        a: <>Open <strong>Settings → Connect to Claude → Generate connection token</strong> and copy the token (it's shown only once). In <strong>Claude Code</strong>, run the command shown there: <code>claude mcp add --transport http rouxlo https://www.rouxlo.com/api/mcp --header "Authorization: Bearer YOUR_TOKEN"</code>. In <strong>Claude Desktop</strong>, add a remote MCP server with URL <code>https://www.rouxlo.com/api/mcp</code> and an <code>Authorization: Bearer YOUR_TOKEN</code> header. Then just ask Claude to work with your recipes.</>
       },
       {
         q: 'Is the connection secure? Can I revoke it?',
