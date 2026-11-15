@@ -46,7 +46,6 @@ function normalizeInitial(initial) {
 
 export default function MealForm({ initial, onSave, onClose, existingMeals = [] }) {
   const [form, setForm] = useState(() => normalizeInitial(initial))
-  const [ingInput, setIngInput] = useState('')
   const [saving, setSaving] = useState(false)
   const [nameError, setNameError] = useState('')
   const [dupWarning, setDupWarning] = useState('')
@@ -116,26 +115,6 @@ export default function MealForm({ initial, onSave, onClose, existingMeals = [] 
       m.name.toLowerCase() === trimmed && m.id !== initial?.id
     )
     setDupWarning(dup ? `A recipe named "${dup.name}" already exists in your Recipes.` : '')
-  }
-
-  // Split one or many ingredients (comma- or newline-separated), trim, drop
-  // blanks, dedupe against what's already there. Returns the merged list.
-  const mergeIngredients = (existing, raw) => {
-    const parts = String(raw || '')
-      .split(/[\n,]+/)
-      .map(s => s.trim())
-      .filter(Boolean)
-    const out = [...existing]
-    for (const p of parts) {
-      if (!out.some(i => i.toLowerCase() === p.toLowerCase())) out.push(p)
-    }
-    return out
-  }
-
-  const addIngredient = () => {
-    if (!ingInput.trim()) return
-    set('ingredients', mergeIngredients(form.ingredients, ingInput))
-    setIngInput('')
   }
 
   const removeIngredient = (ing) => {
@@ -210,16 +189,12 @@ export default function MealForm({ initial, onSave, onClose, existingMeals = [] 
       }
       // Backward compat: photo_url = first URL
       const photo_url = photo_urls[0] ?? null
-      // Commit any ingredient still typed in the box (not yet "Add"ed).
-      const finalIngredients = ingInput.trim()
-        ? mergeIngredients(form.ingredients, ingInput)
-        : form.ingredients
       await onSave({
         name: form.name.trim() || initial?.name || '',
         rating: form.rating ?? 3,
         last_made: form.last_made || null,
         times_made: form.times_made !== '' ? Math.max(0, Number(form.times_made)) : 0,
-        ingredients: finalIngredients,
+        ingredients: form.ingredients,
         notes: form.notes.trim(),
         instructions: form.instructions.trim(),
         tags: form.tags,
@@ -389,20 +364,8 @@ export default function MealForm({ initial, onSave, onClose, existingMeals = [] 
 
           <div className="form-group">
             <label className="form-label">Ingredients</label>
-            <div className="ing-input-row">
-              <textarea
-                className="form-input ing-input-textarea"
-                value={ingInput}
-                onChange={e => setIngInput(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addIngredient() } }}
-                placeholder="Add ingredients — one per line or comma-separated"
-                rows={2}
-              />
-              <button type="button" className="btn btn-secondary btn-sm" onClick={addIngredient}>Add</button>
-            </div>
-            <div className="form-hint">Enter to add · Shift+Enter for a new line · paste a whole list at once</div>
-            {form.ingredients.length > 0 && (
-              <div className="chip-row" style={{ marginTop: 8 }}>
+            {form.ingredients.length > 0 ? (
+              <div className="chip-row">
                 {form.ingredients.map(ing => (
                   <span key={ing} className="chip chip-removable">
                     {ing}
@@ -414,7 +377,10 @@ export default function MealForm({ initial, onSave, onClose, existingMeals = [] 
                   </span>
                 ))}
               </div>
+            ) : (
+              <div className="form-hint">No ingredients yet.</div>
             )}
+            <div className="form-hint">Tap ✕ to remove one. To add or change ingredients, use <strong>✨ Adjust with AI</strong> at the top.</div>
           </div>
 
           <div className="form-group">

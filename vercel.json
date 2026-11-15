@@ -2,8 +2,7 @@
   "functions": {
     "api/groq.js": { "maxDuration": 30 },
     "api/scrape.js": { "maxDuration": 30 },
-    "api/create-checkout-session.js": { "maxDuration": 10 },
-    "api/mcp.js": { "maxDuration": 30 }
+    "api/create-checkout-session.js": { "maxDuration": 10 }
   },
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },

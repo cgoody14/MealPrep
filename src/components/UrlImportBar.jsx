@@ -43,7 +43,6 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
   const [successMsg, setSuccessMsg] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
-  const [ingInput, setIngInput] = useState('')
   const [photoFiles, setPhotoFiles] = useState([])
   const [photoObjectUrls, setPhotoObjectUrls] = useState([])
   const [photoError, setPhotoError] = useState('')
@@ -82,17 +81,6 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
 
   const removeIngredient = (ing) =>
     setField('ingredients', preview.ingredients.filter(i => i !== ing))
-
-  const addIngredient = () => {
-    if (!ingInput.trim()) return
-    const parts = ingInput.split(/[\n,]+/).map(s => s.trim()).filter(Boolean)
-    const merged = [...preview.ingredients]
-    for (const p of parts) {
-      if (!merged.some(i => i.toLowerCase() === p.toLowerCase())) merged.push(p)
-    }
-    setField('ingredients', merged)
-    setIngInput('')
-  }
 
   const toggleTag = (tag) =>
     setField('tags', preview.tags.includes(tag)
@@ -568,17 +556,7 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
           {/* Editable ingredients */}
           <div className="import-section">
             <div className="import-section-label">Ingredients</div>
-            <div className="ing-input-row" style={{ marginBottom: 8 }}>
-              <input
-                className="form-input"
-                value={ingInput}
-                onChange={e => setIngInput(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addIngredient() } }}
-                placeholder="Add ingredient…"
-              />
-              <button type="button" className="btn btn-secondary btn-sm" onClick={addIngredient}>Add</button>
-            </div>
-            {preview.ingredients.length > 0 && (
+            {preview.ingredients.length > 0 ? (
               <div className="chip-row">
                 {preview.ingredients.map(ing => (
                   <span key={ing} className="chip chip-removable">
@@ -591,7 +569,10 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
                   </span>
                 ))}
               </div>
+            ) : (
+              <div className="form-hint">No ingredients yet.</div>
             )}
+            <div className="form-hint">Tap ✕ to remove one. To add or change ingredients, use <strong>✨ Adjust with AI</strong> at the top.</div>
           </div>
 
           {/* Editable notes */}

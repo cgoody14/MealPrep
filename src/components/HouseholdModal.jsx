@@ -3,9 +3,6 @@ import { supabase } from '../supabase'
 import { pushSupported, getPushEnabled, subscribeToPush, unsubscribeFromPush } from '../lib/push'
 
 const APP_URL = import.meta.env.VITE_APP_URL || 'https://rouxlo.com'
-// Canonical host for the MCP endpoint: rouxlo.com 308-redirects to www, and
-// MCP clients don't follow that redirect, so always use the www host here.
-const MCP_URL = 'https://www.rouxlo.com/api/mcp'
 const SHARE_TEXT = `Check out Rouxlo — a personal recipe collection and meal planner. ${APP_URL}`
 
 export default function HouseholdModal({
@@ -66,59 +63,6 @@ export default function HouseholdModal({
     } finally {
       setNotifBusy(false)
     }
-  }
-
-  // ── MCP / Claude connection tokens ──
-  const [tokens, setTokens] = useState([])
-  const [newToken, setNewToken] = useState('')
-  const [tokenBusy, setTokenBusy] = useState(false)
-  const [tokenError, setTokenError] = useState('')
-  const [tokenCopied, setTokenCopied] = useState(false)
-
-  const loadTokens = async () => {
-    const { data } = await supabase
-      .from('api_tokens')
-      .select('id, name, created_at, last_used_at')
-      .is('revoked_at', null)
-      .order('created_at', { ascending: false })
-    setTokens(data || [])
-  }
-  useEffect(() => { loadTokens() }, [])
-
-  const handleGenerateToken = async () => {
-    setTokenBusy(true)
-    setTokenError('')
-    setNewToken('')
-    try {
-      const { data: { session } } = await supabase.auth.getSession()
-      if (!session) throw new Error('Not signed in')
-      const res = await fetch('/api/create-token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ name: 'Claude' }),
-      })
-      const data = await res.json()
-      if (!res.ok || !data.token) throw new Error(data.error || 'Could not create token')
-      setNewToken(data.token)
-      loadTokens()
-    } catch (err) {
-      setTokenError(err.message || 'Could not create token')
-    } finally {
-      setTokenBusy(false)
-    }
-  }
-
-  const handleRevokeToken = async (id) => {
-    await supabase.from('api_tokens').update({ revoked_at: new Date().toISOString() }).eq('id', id)
-    loadTokens()
-  }
-
-  const handleCopyToken = async () => {
-    try {
-      await navigator.clipboard.writeText(newToken)
-      setTokenCopied(true)
-      setTimeout(() => setTokenCopied(false), 2000)
-    } catch { /* ignore */ }
   }
 
   const handleCopyCode = async () => {
@@ -318,55 +262,6 @@ export default function HouseholdModal({
         {/* ── Household section ── */}
         {household ? (
           <>
-            <div className="settings-section">
-              <h3 className="settings-section-title">Connect to Claude</h3>
-              <p className="settings-desc">
-                Use Claude to create, adjust, scale, and plan recipes in conversation — and save them
-                straight to Rouxlo. Generate a token, then add Rouxlo as a connector in Claude.
-              </p>
-
-              {newToken && (
-                <div className="mcp-token-new">
-                  <span className="hh-code-label">Your new token — copy it now, it won't be shown again</span>
-                  <div className="hh-code-row">
-                    <code className="mcp-token-value">{newToken}</code>
-                    <button className="btn btn-secondary btn-sm" onClick={handleCopyToken}>
-                      {tokenCopied ? '✓ Copied' : 'Copy'}
-                    </button>
-                  </div>
-                  <div className="mcp-connect-steps">
-                    <div className="hh-code-label">In Claude Code, run:</div>
-                    <code className="mcp-cmd">claude mcp add --transport http rouxlo {MCP_URL} --header "Authorization: Bearer {newToken}"</code>
-                    <div className="hh-code-hint" style={{ marginTop: 6 }}>
-                      Server URL: <code>{MCP_URL}</code> · Auth header: <code>Authorization: Bearer &lt;token&gt;</code>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <button className="btn btn-primary btn-sm" onClick={handleGenerateToken} disabled={tokenBusy} style={{ marginTop: 10 }}>
-                {tokenBusy ? 'Generating…' : '✨ Generate connection token'}
-              </button>
-              {tokenError && <div className="form-error" style={{ marginTop: 6 }}>{tokenError}</div>}
-
-              {tokens.length > 0 && (
-                <div className="mcp-token-list">
-                  {tokens.map(t => (
-                    <div key={t.id} className="mcp-token-row">
-                      <div>
-                        <div className="mcp-token-name">{t.name || 'Token'}</div>
-                        <div className="hh-code-hint">
-                          Added {new Date(t.created_at).toLocaleDateString()}
-                          {t.last_used_at ? ` · last used ${new Date(t.last_used_at).toLocaleDateString()}` : ' · never used'}
-                        </div>
-                      </div>
-                      <button className="btn btn-ghost btn-sm" onClick={() => handleRevokeToken(t.id)}>Revoke</button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
             <div className="settings-section">
               <h3 className="settings-section-title">Household</h3>
               <p className="settings-desc">
