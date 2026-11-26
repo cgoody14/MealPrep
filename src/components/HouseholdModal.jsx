@@ -43,6 +43,20 @@ export default function HouseholdModal({
   const [notifBusy, setNotifBusy] = useState(false)
   const [notifError, setNotifError] = useState('')
   const canNotify = pushSupported()
+
+  // Grocery sync — personal shopping-agent phone + trigger text (per device).
+  const [groceryPhone, setGroceryPhone] = useState(() => localStorage.getItem('grocery_agent_phone') || '')
+  const [groceryTrigger, setGroceryTrigger] = useState(() => localStorage.getItem('grocery_agent_trigger') || 'Sync groceries:')
+  const [grocerySaved, setGrocerySaved] = useState(false)
+  const handleSaveGrocery = () => {
+    const phone = groceryPhone.trim()
+    if (phone) localStorage.setItem('grocery_agent_phone', phone)
+    else localStorage.removeItem('grocery_agent_phone')
+    localStorage.setItem('grocery_agent_trigger', groceryTrigger.trim() || 'Sync groceries:')
+    setGrocerySaved(true)
+    setTimeout(() => setGrocerySaved(false), 2000)
+  }
+
   useEffect(() => {
     if (canNotify) getPushEnabled().then(setNotifEnabled)
   }, [canNotify])
@@ -255,6 +269,39 @@ export default function HouseholdModal({
             <span className="hh-code-hint">
               Get a notification when someone in your household adds a recipe, plans a meal, or joins.
               On iPhone, add Rouxlo to your Home Screen first for notifications to work.
+            </span>
+          </div>
+        )}
+
+        {/* ── Grocery sync (personal shopping agent) ── */}
+        {household && (
+          <div className="settings-section">
+            <h3 className="settings-section-title">Grocery sync</h3>
+            <p className="settings-desc">
+              Set your shopping agent's phone number. On <strong>This Week</strong>, tap
+              <strong> 🛒 Shop Groceries</strong> to text it your grocery list.
+            </p>
+            <label className="form-label">Agent phone number</label>
+            <input
+              className="form-input"
+              type="tel"
+              value={groceryPhone}
+              onChange={e => setGroceryPhone(e.target.value)}
+              placeholder="+15551234567"
+            />
+            <label className="form-label" style={{ marginTop: 10 }}>Message starts with</label>
+            <input
+              className="form-input"
+              value={groceryTrigger}
+              onChange={e => setGroceryTrigger(e.target.value)}
+              placeholder="Sync groceries:"
+            />
+            <button className="btn btn-primary btn-sm" onClick={handleSaveGrocery} style={{ marginTop: 10 }}>
+              {grocerySaved ? '✓ Saved' : 'Save'}
+            </button>
+            <span className="hh-code-hint">
+              Common pantry staples (salt, pepper, oil, butter, flour…) are listed separately so your
+              agent can ask before adding them.
             </span>
           </div>
         )}

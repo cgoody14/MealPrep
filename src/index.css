@@ -5211,3 +5211,28 @@ button {
   .admin-table { font-size: 12.5px; }
   .admin-td-status { display: none; }  /* keep email · amount · date readable */
 }
+
+/* ── Shop Groceries (This Week) ── */
+.week-shop-wrap {
+  margin: 24px 0 8px;
+  text-align: center;
+}
+.week-shop-btn {
+  width: 100%;
+  max-width: 420px;
+  background: var(--terracotta);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  padding: 14px 18px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.week-shop-btn:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+.week-shop-hint {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text2);
+}

@@ -4,6 +4,7 @@ import MealDetail from '../components/MealDetail'
 import MealForm from '../components/MealForm'
 import { getWeekRange, daysSince, getWeekStart } from '../utils/format'
 import { scaleIngredientsByFactor } from '../utils/scaling'
+import { buildGroceryMessage, smsHref } from '../utils/groceryText'
 
 const SCALE_OPTIONS = [
   { factor: 0.5, label: '½×' },
@@ -231,8 +232,21 @@ export default function ThisWeek({ meals, weekMeals, loading, addToWeek, removeF
   const [markingId, setMarkingId] = useState(null)
   const [detailEntry, setDetailEntry] = useState(null) // { meal, weekMealId }
   const [editingMeal, setEditingMeal] = useState(null)
+  const [shopHint, setShopHint] = useState('')
 
   const weekStart = getWeekStart()
+
+  // "Shop Groceries" → text the week's list to the user's shopping agent.
+  const handleShopGroceries = () => {
+    const phone = (localStorage.getItem('grocery_agent_phone') || '').trim()
+    if (!phone) {
+      setShopHint('Add your grocery agent’s phone number in Settings → Grocery sync first.')
+      return
+    }
+    const trigger = localStorage.getItem('grocery_agent_trigger') || 'Sync groceries:'
+    const body = buildGroceryMessage(weekMeals, { trigger })
+    window.location.href = smsHref(phone, body)
+  }
 
   const handleClearWeek = async () => {
     setClearing(true)
@@ -321,6 +335,14 @@ export default function ThisWeek({ meals, weekMeals, loading, addToWeek, removeF
               </div>
             </div>
           ))}
+
+          {/* Shop the week's groceries via your personal agent */}
+          <div className="week-shop-wrap">
+            <button className="btn week-shop-btn" onClick={handleShopGroceries}>
+              🛒 Shop Groceries
+            </button>
+            {shopHint && <div className="week-shop-hint">{shopHint}</div>}
+          </div>
         </>
       )}
 
