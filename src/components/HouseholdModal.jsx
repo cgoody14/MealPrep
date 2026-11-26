@@ -300,8 +300,8 @@ export default function HouseholdModal({
               {grocerySaved ? '✓ Saved' : 'Save'}
             </button>
             <span className="hh-code-hint">
-              Common pantry staples (salt, pepper, oil, butter, flour…) are listed separately so your
-              agent can ask before adding them.
+              This just texts your agent the trigger phrase — your agent reads the actual grocery
+              items from Rouxlo itself.
             </span>
           </div>
         )}
