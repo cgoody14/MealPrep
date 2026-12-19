@@ -101,6 +101,13 @@ export default function MealDetail({ meal, onClose, inWeek, onAddToWeek, onDelet
             <Stars rating={meal.rating} size="lg" />
           </div>
 
+          {meal.notes && (
+            <div className="detail-section detail-summary">
+              <div className="detail-section-label">Summary</div>
+              <p className="detail-summary-text">{meal.notes}</p>
+            </div>
+          )}
+
           <div className="detail-stats">
             <div className="stat-box">
               <div className="stat-value">{meal.times_made}×</div>
@@ -248,14 +255,14 @@ export default function MealDetail({ meal, onClose, inWeek, onAddToWeek, onDelet
               {newCount > 0 && (
                 <div className="ing-new-label">✦ added or adjusted</div>
               )}
-              <div className="chip-row">
+              <ul className="ingredient-list">
                 {displayIngredients.map((ing, i) => (
-                  <span key={i} className={`chip${i < newCount ? ' chip-new' : ''}`}>
-                    {i < newCount && <span className="chip-new-dot" aria-hidden="true">✦</span>}
+                  <li key={i} className={`ingredient-item${i < newCount ? ' ingredient-item-new' : ''}`}>
                     {ing}
-                  </span>
+                    {i < newCount && <span className="chip-new-dot" aria-label="added or adjusted"> ✦</span>}
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           )}
 
@@ -289,13 +296,6 @@ export default function MealDetail({ meal, onClose, inWeek, onAddToWeek, onDelet
               <p className="instruction-empty">No instructions saved yet.</p>
             )}
           </div>
-
-          {meal.notes && (
-            <div className="detail-section">
-              <div className="detail-section-label">Notes</div>
-              <blockquote className="notes-quote">{meal.notes}</blockquote>
-            </div>
-          )}
 
           {meal.tags?.length > 0 && (
             <div className="detail-section">

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Stars from './Stars'
-import { daysSince } from '../utils/format'
+import { daysSince, getRecipeSummary } from '../utils/format'
 
 function CooldownBar({ lastMade }) {
   const days = daysSince(lastMade)
@@ -22,8 +22,7 @@ export default function MealCard({ meal, onOpen, onToggleWeek, inWeek, weekLoadi
   const [localCount, setLocalCount] = useState(meal.times_made ?? 0)
   const days = daysSince(meal.last_made)
   const daysText = meal.last_made ? (days === 0 ? 'Today' : `${days}d ago`) : 'Never made'
-  const visibleIngredients = (meal.ingredients || []).slice(0, 4)
-  const extraIngredients = (meal.ingredients || []).length - 4
+  const summary = getRecipeSummary(meal)
   const visibleTags = (meal.tags || []).slice(0, 3)
 
   const handleWeekToggle = (e) => {
@@ -60,16 +59,7 @@ export default function MealCard({ meal, onOpen, onToggleWeek, inWeek, weekLoadi
           </span>
           {' '}cooked
         </div>
-        {visibleIngredients.length > 0 && (
-          <div className="chip-row">
-            {visibleIngredients.map(ing => (
-              <span key={ing} className="chip">{ing}</span>
-            ))}
-            {extraIngredients > 0 && (
-              <span className="chip chip-more">+{extraIngredients} more</span>
-            )}
-          </div>
-        )}
+        {summary && <p className="meal-summary">{summary}</p>}
         {visibleTags.length > 0 && (
           <div className="tag-row">
             {visibleTags.map(tag => (
