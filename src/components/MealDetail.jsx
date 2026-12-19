@@ -101,10 +101,10 @@ export default function MealDetail({ meal, onClose, inWeek, onAddToWeek, onDelet
             <Stars rating={meal.rating} size="lg" />
           </div>
 
-          {meal.notes && (
+          {meal.summary && (
             <div className="detail-section detail-summary">
               <div className="detail-section-label">Summary</div>
-              <p className="detail-summary-text">{meal.notes}</p>
+              <p className="detail-summary-text">{meal.summary}</p>
             </div>
           )}
 
@@ -296,6 +296,13 @@ export default function MealDetail({ meal, onClose, inWeek, onAddToWeek, onDelet
               <p className="instruction-empty">No instructions saved yet.</p>
             )}
           </div>
+
+          {meal.notes && (
+            <div className="detail-section">
+              <div className="detail-section-label">Notes</div>
+              <blockquote className="notes-quote">{meal.notes}</blockquote>
+            </div>
+          )}
 
           {meal.tags?.length > 0 && (
             <div className="detail-section">

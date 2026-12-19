@@ -5,7 +5,8 @@ const RECIPE_JSON_SCHEMA = `Exactly this shape:
 {
   "name": "recipe name",
   "ingredients": ["ingredient with quantity e.g. 2 cups chicken broth"],
-  "notes": "2-3 sentence cooking tips or description max 300 chars",
+  "summary": "1-2 sentence appetizing description of the dish itself (what it is, key flavors), not instructions or tips, max 200 chars",
+  "notes": "short cooking tips, max 300 chars, or empty string",
   "tags": [],
   "cookTime": "e.g. 30 mins",
   "servings": 4,
@@ -237,7 +238,8 @@ const GENERATE_SCHEMA = `Return ONLY a valid JSON object, raw JSON only — no p
 {
   "name": "recipe name",
   "ingredients": ["ingredient with quantity e.g. 2 cups chicken broth"],
-  "notes": "2-3 sentence description or cooking tips, max 300 chars",
+  "summary": "1-2 sentence appetizing description of the dish itself (what it is, key flavors), not instructions or tips, max 200 chars",
+  "notes": "short cooking tips, max 300 chars",
   "tags": [],
   "cookTime": "e.g. 30 mins",
   "servings": 4,
@@ -296,6 +298,7 @@ export async function adjustRecipeWithAI(recipe, instruction) {
   const current = JSON.stringify({
     name: recipe.name || '',
     ingredients: recipe.ingredients || [],
+    summary: recipe.summary || '',
     notes: recipe.notes || '',
     tags: recipe.tags || [],
     cookTime: recipe.cookTime || '',

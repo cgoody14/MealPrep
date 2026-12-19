@@ -25,15 +25,14 @@ export function getWeekRange() {
   return `${fmt(sunday)} – ${fmt(saturday)}`;
 }
 
-// Short blurb for recipe cards/previews. Recipes have no dedicated summary
-// column, so use `notes` (the AI import fills it with a 2-3 sentence
-// description), then fall back to the first instruction step.
+// Short blurb for recipe cards/previews: the recipe's `summary`, falling back
+// to `notes`, then the first instruction step.
 export function getRecipeSummary(meal, max = 140) {
   const firstStep = (meal?.instructions || '')
     .split(/ \| |\n/)
     .map(s => s.replace(/^\d+\.\s*/, '').trim())
     .find(Boolean)
-  const text = (meal?.notes || '').trim() || firstStep || ''
+  const text = (meal?.summary || '').trim() || (meal?.notes || '').trim() || firstStep || ''
   if (text.length <= max) return text
   const cut = text.slice(0, max)
   const lastSpace = cut.lastIndexOf(' ')
