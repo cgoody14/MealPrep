@@ -5276,3 +5276,42 @@ button {
   font-size: 13px;
   color: var(--text2);
 }
+
+/* ── Shop Groceries (Shopping List) ── */
+.shop-groceries-wrap {
+  margin: 0 0 16px;
+}
+
+/* ── Miscellaneous Items (AI add) ── */
+.misc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.misc-ai-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text2);
+}
+.misc-ai-input {
+  width: 100%;
+  resize: vertical;
+  min-height: 56px;
+  font-family: inherit;
+}
+.misc-ai-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.misc-ai-note {
+  font-size: 13px;
+  color: var(--text2);
+}
+.misc-item-list {
+  margin-top: 4px;
+}
+@media (max-width: 768px) {
+  .misc-ai-input { font-size: 16px; } /* prevent iOS zoom */
+}

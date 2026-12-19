@@ -134,3 +134,63 @@ Example: {"category": "Produce"}`,
     return 'Other'
   }
 }
+
+// Category used for non-food household items (toilet paper, shampoo, etc.)
+export const MISC_CATEGORY = 'Miscellaneous'
+
+// Fallback splitter when AI is unavailable: commas, newlines, semicolons, " and "
+function splitMiscText(text) {
+  return text
+    .split(/[,;\n]|\band\b|&/i)
+    .map(s => s.trim().replace(/^[-•*\d.)\s]+/, '').trim())
+    .filter(Boolean)
+}
+
+function tidyItem(s) {
+  const t = String(s || '').trim()
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''
+}
+
+// Turn free text ("need tp, shampoo and some paper towels") into a clean
+// list of item names via AI. Always resolves to an array of unique names.
+export async function parseMiscItems(text) {
+  const input = (text || '').trim()
+  if (!input) return []
+  let items = []
+  try {
+    const data = await callGroq({
+      model: AI_TEXT_MODEL,
+      temperature: 0.1,
+      max_tokens: 300,
+      messages: [
+        {
+          role: 'system',
+          content: `You turn a casual shopping note into a clean list of household items to buy (toiletries, cleaning supplies, paper goods, pet supplies, etc.).
+Return ONLY a JSON object: {"items": ["Item 1", "Item 2"]}
+Rules:
+- One entry per distinct item, short and clear (e.g. "Toilet paper", "Shampoo", "Paper towels").
+- Expand obvious abbreviations ("tp" -> "Toilet paper").
+- Keep any quantity or size the user gave (e.g. "2 packs of AA batteries").
+- Drop filler words like "need", "get", "some", "buy".
+No preamble, no markdown, no backticks. Raw JSON only.`,
+        },
+        { role: 'user', content: input },
+      ],
+    })
+    const raw = data.choices?.[0]?.message?.content ?? '{}'
+    const clean = raw.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim()
+    const match = clean.match(/\{[\s\S]*\}/)
+    const parsed = match ? JSON.parse(match[0]) : {}
+    if (Array.isArray(parsed.items)) items = parsed.items
+  } catch {
+    /* fall back below */
+  }
+  if (items.length === 0) items = splitMiscText(input)
+  const seen = new Set()
+  return items.map(tidyItem).filter(i => {
+    const k = i.toLowerCase()
+    if (!i || seen.has(k)) return false
+    seen.add(k)
+    return true
+  })
+}
