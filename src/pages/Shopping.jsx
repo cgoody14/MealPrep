@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { buildShoppingList, enrichIngredientsWithQuantities, categorizeIngredient, consolidateQuantities, parseMiscItems, MISC_CATEGORY } from '../utils/shopping'
+import { buildShoppingList, enrichIngredientsWithQuantities, consolidateQuantities } from '../utils/shopping'
 import { startGroceryShop } from '../utils/groceryText'
 import { getWeekRange, getWeekStart } from '../utils/format'
 import { useShoppingItems } from '../hooks/useShoppingItems'
@@ -25,6 +25,23 @@ const CATEGORY_ORDER = [
   'Proteins & Meat', 'Seafood', 'Produce', 'Dairy & Eggs',
   'Pantry & Dry Goods', 'Herbs & Spices', 'Other'
 ]
+
+// Every manually added item lives in this one category
+const MANUAL_CATEGORY = 'Manually Added items'
+
+// Split one input into items on commas, semicolons or new lines
+function splitManualInput(text) {
+  const seen = new Set()
+  return text
+    .split(/[,;\n]/)
+    .map(t => t.trim())
+    .filter(t => {
+      const k = t.toLowerCase()
+      if (!t || seen.has(k)) return false
+      seen.add(k)
+      return true
+    })
+}
 
 // Collect every item the user has marked checked
 function collectChecked(checked) {
@@ -54,31 +71,23 @@ function footerLines(checkedItems) {
   return lines
 }
 
-// Build the merged Other block: auto-categorized Other items + unchecked manual items
-// Returns null if nothing to show, otherwise { items: string[] }
-function mergedOther(categories, manualItems, checked) {
-  const autoOther = (categories['Other'] || []).filter(i => !checked.has(i))
-  const uncheckedManual = manualItems.filter(m => !checked.has(m.name)).map(m => m.name)
-  const all = [...new Set([...autoOther, ...uncheckedManual])]
-  return all.length > 0 ? all : null
-}
-
-// Split manual items into grocery add-ons vs non-food Miscellaneous items
-const isMisc = (m) => m.category === MISC_CATEGORY
-function splitManual(manualItems) {
-  return [manualItems.filter(m => !isMisc(m)), manualItems.filter(isMisc)]
-}
-
-// "Miscellaneous Items:" block for shared/copied text (unchecked only)
-function miscLines(miscItems, checked, bullet) {
-  const items = miscItems.filter(m => !checked.has(m.name)).map(m => m.name)
+// "Manually Added items" block for shared/copied text (unchecked only)
+function manualLines(manualItems, checked, bullet) {
+  const items = manualItems.filter(m => !checked.has(m.name)).map(m => m.name)
   if (items.length === 0) return []
-  return ['Miscellaneous Items:', ...items.map(i => `  ${bullet} ${i}`), '']
+  return [`${MANUAL_CATEGORY}:`, ...items.map(i => `  ${bullet} ${i}`), '']
 }
 
-// Copy All button format — enriched quantities, merged Other, Currently Have at bottom
-function buildCopyAllText(categories, allManual, mealObjects, checked, catQuantities) {
-  const [manualItems, miscItems] = splitManual(allManual)
+// Auto categories in display order (known first, then any extras)
+function orderedCategories(categories) {
+  return [
+    ...CATEGORY_ORDER.filter(c => categories[c]),
+    ...Object.keys(categories).filter(k => !CATEGORY_ORDER.includes(k)),
+  ]
+}
+
+// Copy All button format — enriched quantities, Manually Added items, Currently Have at bottom
+function buildCopyAllText(categories, manualItems, mealObjects, checked, catQuantities) {
   const lines = headerLines(getWeekRange(), mealObjects)
   const checkedItems = collectChecked(checked)
 
@@ -87,8 +96,7 @@ function buildCopyAllText(categories, allManual, mealObjects, checked, catQuanti
     return catQuantities[i] || i
   }
 
-  CATEGORY_ORDER.forEach(cat => {
-    if (cat === 'Other') return // handled below
+  orderedCategories(categories).forEach(cat => {
     const items = (categories[cat] || []).filter(i => !checked.has(i))
     if (items.length) {
       lines.push(`${cat}:`)
@@ -96,31 +104,9 @@ function buildCopyAllText(categories, allManual, mealObjects, checked, catQuanti
       lines.push('')
     }
   })
-  // Any categories not in the ordered list
-  Object.keys(categories)
-    .filter(k => !CATEGORY_ORDER.includes(k))
-    .forEach(cat => {
-      const items = categories[cat].filter(i => !checked.has(i))
-      if (items.length) {
-        lines.push(`${cat}:`)
-        items.forEach(i => lines.push(`  • ${label(i)}`))
-        lines.push('')
-      }
-    })
 
-  // Single merged Other block: auto-Other + unchecked manual
-  const autoOther = (categories['Other'] || []).filter(i => !checked.has(i))
-  const uncheckedManual = manualItems.filter(m => !checked.has(m.name)).map(m => m.name)
-  const allOther = [...new Set([...autoOther, ...uncheckedManual])]
-  if (allOther.length > 0) {
-    lines.push('Other:')
-    allOther.forEach(i => lines.push(`  • ${i}`))
-    lines.push('')
-  }
+  lines.push(...manualLines(manualItems, checked, '•'))
 
-  lines.push(...miscLines(miscItems, checked, '•'))
-
-  // Currently Have
   if (checkedItems.length > 0) {
     lines.push('Currently Have:')
     checkedItems.forEach(i => lines.push(`  • ${i}`))
@@ -131,9 +117,8 @@ function buildCopyAllText(categories, allManual, mealObjects, checked, catQuanti
   return lines.join('\n')
 }
 
-// Full Ingredients format — consolidated quantities, merged Other, Currently Have
-function buildFullIngredientsText(categories, allManual, mealObjects, consolidated, checked) {
-  const [manualItems, miscItems] = splitManual(allManual)
+// Full Ingredients format — consolidated quantities, Manually Added items, Currently Have
+function buildFullIngredientsText(categories, manualItems, mealObjects, consolidated, checked) {
   const lines = headerLines(getWeekRange(), mealObjects)
   const checkedItems = collectChecked(checked)
 
@@ -142,8 +127,7 @@ function buildFullIngredientsText(categories, allManual, mealObjects, consolidat
     return consolidated?.[i] || i
   }
 
-  CATEGORY_ORDER.forEach(cat => {
-    if (cat === 'Other') return
+  orderedCategories(categories).forEach(cat => {
     const items = (categories[cat] || []).filter(i => !checked.has(i))
     if (items.length) {
       lines.push(`${cat}:`)
@@ -151,32 +135,14 @@ function buildFullIngredientsText(categories, allManual, mealObjects, consolidat
       lines.push('')
     }
   })
-  Object.keys(categories)
-    .filter(k => !CATEGORY_ORDER.includes(k))
-    .forEach(cat => {
-      const items = categories[cat].filter(i => !checked.has(i))
-      if (items.length) {
-        lines.push(`${cat}:`)
-        items.forEach(i => lines.push(`  - ${label(i)}`))
-        lines.push('')
-      }
-    })
 
-  const other = mergedOther(categories, manualItems, checked)
-  if (other) {
-    lines.push('Other:')
-    other.forEach(i => lines.push(`  - ${label(i)}`))
-    lines.push('')
-  }
-
-  lines.push(...miscLines(miscItems, checked, '-'))
+  lines.push(...manualLines(manualItems, checked, '-'))
 
   return [...lines, ...footerLines(checkedItems)].join('\n')
 }
 
 // By Recipe format — all ingredients under their meal, checked items get ✓ prefix, no Currently Have
-function buildByRecipeText(categories, allManual, mealObjects, quantities, checked) {
-  const [manualItems, miscItems] = splitManual(allManual)
+function buildByRecipeText(categories, manualItems, mealObjects, quantities, checked) {
   const lines = headerLines(getWeekRange(), mealObjects)
 
   mealObjects.forEach(meal => {
@@ -190,20 +156,13 @@ function buildByRecipeText(categories, allManual, mealObjects, quantities, check
     lines.push('')
   })
 
-  // Other: manually added items — unchecked first with •, checked with ✓
+  // Manually Added items — unchecked first with •, checked with ✓
   const uncheckedManual = manualItems.filter(m => !checked.has(m.name))
   const checkedManual = manualItems.filter(m => checked.has(m.name))
   if (uncheckedManual.length > 0 || checkedManual.length > 0) {
-    lines.push('Other:')
+    lines.push(`${MANUAL_CATEGORY}:`)
     uncheckedManual.forEach(m => lines.push(`  • ${m.name}`))
     checkedManual.forEach(m => lines.push(`  ✓ ${m.name}`))
-    lines.push('')
-  }
-
-  if (miscItems.length > 0) {
-    lines.push('Miscellaneous Items:')
-    miscItems.filter(m => !checked.has(m.name)).forEach(m => lines.push(`  • ${m.name}`))
-    miscItems.filter(m => checked.has(m.name)).forEach(m => lines.push(`  ✓ ${m.name}`))
     lines.push('')
   }
 
@@ -315,10 +274,6 @@ export default function Shopping({ weekMeals, loading, clearWeek }) {
   const [showClearConfirm, setShowClearConfirm] = useState(false)
   const [clearing, setClearing] = useState(false)
   const [manualInput, setManualInput] = useState('')
-  const [pendingItems, setPendingItems] = useState([])
-  const [miscInput, setMiscInput] = useState('')
-  const [miscAdding, setMiscAdding] = useState(false)
-  const [miscNote, setMiscNote] = useState('')
   const [shopHint, setShopHint] = useState('')
   const [catQuantities, setCatQuantities] = useState(null) // null | 'loading' | { [ing]: enrichedString }
   const fetchedRef = useRef(new Set())
@@ -355,21 +310,10 @@ export default function Shopping({ weekMeals, loading, clearWeek }) {
     [categories]
   )
 
-  const allCategoryKeys = useMemo(() => {
-    const keys = new Set([
-      ...Object.keys(categories),
-      ...manualItems.filter(m => !isMisc(m)).map(m => m.category)
-    ])
-    return [
-      ...CATEGORY_ORDER.filter(k => keys.has(k)),
-      ...[...keys].filter(k => !CATEGORY_ORDER.includes(k))
-    ]
-  }, [categories, manualItems])
+  const allCategoryKeys = useMemo(() => orderedCategories(categories), [categories])
 
-  const miscItems = useMemo(() => manualItems.filter(isMisc), [manualItems])
   const totalItems = Object.values(categories).reduce((sum, items) => sum + items.length, 0) + manualItems.length
-  const groceryItemCount = totalItems - miscItems.length
-  const totalCategories = allCategoryKeys.length + (pendingItems.length > 0 ? 1 : 0) + (miscItems.length > 0 ? 1 : 0)
+  const totalCategories = allCategoryKeys.length + (manualItems.length > 0 ? 1 : 0)
 
   // Fetch By Recipe quantities once per meal
   useEffect(() => {
@@ -449,35 +393,14 @@ export default function Shopping({ weekMeals, loading, clearWeek }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categories, manualItems, recipeChecked, mealObjects])
 
-  const handleAddManual = () => {
-    const val = manualInput.trim()
-    if (!val) return
+  // One input: comma / new-line separated items all go to "Manually Added items"
+  const handleAddManual = async () => {
+    const names = splitManualInput(manualInput)
+    if (names.length === 0) return
+    const existing = new Set(manualItems.map(m => m.name.toLowerCase()))
+    const fresh = names.filter(n => !existing.has(n.toLowerCase()))
     setManualInput('')
-    setPendingItems(prev => [...prev, val])
-    categorizeIngredient(val).then(category => {
-      setPendingItems(prev => prev.filter(p => p !== val))
-      addManualItem(val, category)
-    })
-  }
-
-  // AI Miscellaneous: free text → clean item list → added under Miscellaneous Items
-  const handleAddMisc = async () => {
-    const text = miscInput.trim()
-    if (!text || miscAdding) return
-    setMiscAdding(true)
-    setMiscNote('')
-    try {
-      const items = await parseMiscItems(text)
-      const existing = new Set(manualItems.map(m => m.name.toLowerCase()))
-      const fresh = items.filter(i => !existing.has(i.toLowerCase()))
-      for (const name of fresh) await addManualItem(name, MISC_CATEGORY)
-      setMiscInput('')
-      const dupes = items.length - fresh.length
-      if (fresh.length === 0) setMiscNote(items.length ? 'Those are already on your list.' : 'Couldn’t find any items in that. Try listing them with commas.')
-      else setMiscNote(`Added ${fresh.length} item${fresh.length !== 1 ? 's' : ''}${dupes ? ` (${dupes} already on list)` : ''}.`)
-    } finally {
-      setMiscAdding(false)
-    }
+    for (const name of fresh) await addManualItem(name, MANUAL_CATEGORY)
   }
 
   const handleClearAll = async () => {
@@ -507,6 +430,21 @@ export default function Shopping({ weekMeals, loading, clearWeek }) {
     } catch { /* ignore */ }
   }
 
+  const manualListItems = manualItems.map(item => (
+    <li
+      key={item.name}
+      className={`shop-item shop-item-manual ${isManualChecked(item.name) ? 'checked' : ''}`}
+      onClick={() => toggleManual(item.name)}
+    >
+      <span className="shop-checkbox">{isManualChecked(item.name) ? '✓' : ''}</span>
+      <span className="shop-item-label">{item.name}</span>
+      <button
+        className="shop-item-remove"
+        onClick={e => { e.stopPropagation(); removeManualItem(item.name) }}
+      >×</button>
+    </li>
+  ))
+
   if (loading) {
     return (
       <div className="page">
@@ -528,16 +466,15 @@ export default function Shopping({ weekMeals, loading, clearWeek }) {
         </div>
       </div>
 
-      {/* Shop the list via your personal grocery agent (same as This Week) */}
-      <div className="week-shop-wrap shop-groceries-wrap">
-        <button className="btn week-shop-btn" onClick={() => setShopHint(startGroceryShop())}>
-          🛒 Shop Groceries
-        </button>
-        {shopHint && <div className="week-shop-hint">{shopHint}</div>}
-      </div>
-
       {/* Action buttons */}
       <div className="shop-action-row">
+        <button
+          className="btn week-shop-btn"
+          style={{ width: 'auto', maxWidth: 'none', flex: 1, boxShadow: 'none', margin: 0, fontWeight: 600, fontSize: 'clamp(0.72rem, 3vw, 0.9rem)', padding: '10px 6px', justifyContent: 'center', textAlign: 'center' }}
+          onClick={() => setShopHint(startGroceryShop())}
+        >
+          🛒 Shop Groceries
+        </button>
         <button className="btn btn-secondary" onClick={() => setShowSend(true)} disabled={totalItems === 0}>
           📤 Send / Share
         </button>
@@ -552,7 +489,7 @@ export default function Shopping({ weekMeals, loading, clearWeek }) {
           🗑 Clear All
         </button>
       </div>
-      <div className="shop-copy-note">Checked items appear under Currently Have</div>
+      {shopHint && <div className="week-shop-hint" style={{ margin: '-8px 0 12px', textAlign: 'left' }}>{shopHint}</div>}
 
       {showClearConfirm && (
         <div className="shop-clear-confirm">
@@ -568,21 +505,22 @@ export default function Shopping({ weekMeals, loading, clearWeek }) {
         </div>
       )}
 
-      {/* Manual ingredient input */}
+      {/* Single add-item field (commas add several at once) */}
       <div className="manual-add-row">
         <input
           className="form-input manual-add-input"
           value={manualInput}
           onChange={e => setManualInput(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && handleAddManual()}
-          placeholder="Add an ingredient…"
+          placeholder="Add items (separate with commas)…"
         />
         <button className="btn btn-secondary" onClick={handleAddManual} disabled={!manualInput.trim()}>
           Add
         </button>
       </div>
+      <div className="shop-copy-note" style={{ marginTop: -12, marginBottom: 14 }}>Checked items appear under Currently Have</div>
 
-      {groceryItemCount === 0 && pendingItems.length === 0 ? (
+      {totalItems === 0 ? (
         <div className="empty-state">
           <div className="empty-icon">🛒</div>
           <div className="empty-text">Add meals to This Week to generate your shopping list.</div>
@@ -590,7 +528,7 @@ export default function Shopping({ weekMeals, loading, clearWeek }) {
       ) : (
         <>
           {/* By Recipe */}
-          {mealObjects.length > 0 && (
+          {(mealObjects.length > 0 || manualItems.length > 0) && (
             <div className="shop-section">
               <button className="shop-section-title shop-section-toggle" onClick={() => toggleSection('byRecipe')}>
                 By Recipe
@@ -677,6 +615,22 @@ export default function Shopping({ weekMeals, loading, clearWeek }) {
                     </div>
                   )
                 })}
+                {manualItems.length > 0 && (
+                  <div className="by-recipe-card card">
+                    <div className="by-recipe-card-header">
+                      <button
+                        className="by-recipe-card-toggle"
+                        onClick={() => toggleRecipe('manual')}
+                      >
+                        <span className="by-recipe-card-name">{MANUAL_CATEGORY}</span>
+                        <span className="shop-section-chevron">{collapsedRecipes.has('manual') ? '▸' : '▾'}</span>
+                      </button>
+                    </div>
+                    {!collapsedRecipes.has('manual') && (
+                      <ul className="shop-item-list">{manualListItems}</ul>
+                    )}
+                  </div>
+                )}
               </div>}
             </div>
           )}
@@ -690,8 +644,7 @@ export default function Shopping({ weekMeals, loading, clearWeek }) {
             {!collapsed.byCategory && <div className="shop-grid">
               {allCategoryKeys.map(cat => {
                 const autoItems = categories[cat] || []
-                const manualForCat = manualItems.filter(m => m.category === cat)
-                if (autoItems.length === 0 && manualForCat.length === 0) return null
+                if (autoItems.length === 0) return null
                 return (
                   <div key={cat} className="shop-card card">
                     <div className="shop-card-title">{cat}</div>
@@ -717,91 +670,21 @@ export default function Shopping({ weekMeals, loading, clearWeek }) {
                           </li>
                         )
                       })}
-                      {manualForCat.map(item => (
-                        <li
-                          key={item.name}
-                          className={`shop-item shop-item-manual ${isManualChecked(item.name) ? 'checked' : ''}`}
-                          onClick={() => toggleManual(item.name)}
-                        >
-                          <span className="shop-checkbox">{isManualChecked(item.name) ? '✓' : ''}</span>
-                          <span className="shop-item-label">{item.name}</span>
-                          <span className="badge-added">+ added</span>
-                          <button
-                            className="shop-item-remove"
-                            onClick={e => { e.stopPropagation(); removeManualItem(item.name) }}
-                          >×</button>
-                        </li>
-                      ))}
                     </ul>
                   </div>
                 )
               })}
 
-              {/* Uncategorized — pending AI response */}
-              {pendingItems.length > 0 && (
+              {manualItems.length > 0 && (
                 <div className="shop-card card">
-                  <div className="shop-card-title">Uncategorized</div>
-                  <ul className="shop-item-list">
-                    {pendingItems.map(item => (
-                      <li key={item} className="shop-item">
-                        <span className="shop-checkbox" />
-                        <span className="shop-item-label">{item}</span>
-                        <span className="badge-added qty-loading">categorizing…</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="shop-card-title">{MANUAL_CATEGORY}</div>
+                  <ul className="shop-item-list">{manualListItems}</ul>
                 </div>
               )}
             </div>}
           </div>
         </>
       )}
-
-      {/* Miscellaneous Items — non-food stuff added via AI */}
-      <div className="shop-section">
-        <button className="shop-section-title shop-section-toggle" onClick={() => toggleSection('misc')}>
-          Miscellaneous Items{miscItems.length > 0 ? ` (${miscItems.length})` : ''}
-          <span className="shop-section-chevron">{collapsed.misc ? '▸' : '▾'}</span>
-        </button>
-        {!collapsed.misc && (
-          <div className="shop-card card misc-card">
-            <div className="misc-ai-label">✨ Add household items with AI</div>
-            <textarea
-              className="form-input misc-ai-input"
-              rows={2}
-              value={miscInput}
-              onChange={e => { setMiscInput(e.target.value); setMiscNote('') }}
-              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleAddMisc() } }}
-              placeholder="e.g. toilet paper, shampoo, dish soap and trash bags"
-              disabled={miscAdding}
-            />
-            <div className="misc-ai-actions">
-              <button className="btn btn-primary btn-sm" onClick={handleAddMisc} disabled={!miscInput.trim() || miscAdding}>
-                {miscAdding ? 'Adding…' : 'Submit'}
-              </button>
-              {miscNote && <span className="misc-ai-note">{miscNote}</span>}
-            </div>
-            {miscItems.length > 0 && (
-              <ul className="shop-item-list misc-item-list">
-                {miscItems.map(item => (
-                  <li
-                    key={item.name}
-                    className={`shop-item shop-item-manual ${isManualChecked(item.name) ? 'checked' : ''}`}
-                    onClick={() => toggleManual(item.name)}
-                  >
-                    <span className="shop-checkbox">{isManualChecked(item.name) ? '✓' : ''}</span>
-                    <span className="shop-item-label">{item.name}</span>
-                    <button
-                      className="shop-item-remove"
-                      onClick={e => { e.stopPropagation(); removeManualItem(item.name) }}
-                    >×</button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </div>
 
       {showSend && (
         <ShoppingShareModal
