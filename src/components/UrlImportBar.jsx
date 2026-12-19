@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import Stars from './Stars'
-import { scrapeRecipeWithAI, scrapeRecipeFromImage, generateRecipeFromPrompt, adjustRecipeWithAI } from '../utils/recipeAgent'
+import { scrapeRecipeWithAI, scrapeRecipeFromImage, generateRecipeFromPrompt, adjustRecipeWithAI, extractRecipeFromText } from '../utils/recipeAgent'
 import { uploadRecipeAttachment } from '../utils/storage'
 import { ALLOWED_TAGS } from '../lib/tags'
 
@@ -18,6 +18,52 @@ const PHOTO_STATUS_MESSAGES = [
   'Extracting steps…',
   'Building preview…',
 ]
+
+const SOCIAL_STATUS_MESSAGES = [
+  'Reading the caption…',
+  'Asking Groq…',
+  'Extracting ingredients…',
+  'Building preview…',
+]
+
+const TEXT_STATUS_MESSAGES = [
+  'Reading your text…',
+  'Extracting ingredients…',
+  'Writing the steps…',
+  'Building preview…',
+]
+
+const SOCIAL_LABELS = { tiktok: 'TikTok', instagram: 'Instagram' }
+
+function socialPlatform(s) {
+  const t = (s || '').trim().toLowerCase()
+  if (/(^|\.|\/\/)tiktok\.com\//.test(t) || /^(https?:\/\/)?(vm|vt)\.tiktok\.com/.test(t)) return 'tiktok'
+  if (/(^|\.|\/\/)instagram\.com\//.test(t) || /^(https?:\/\/)?instagr\.am\//.test(t)) return 'instagram'
+  return null
+}
+
+// What to tell the user when a TikTok/Instagram caption didn't give us a recipe.
+function socialFallbackMessage(platform, reason) {
+  const label = SOCIAL_LABELS[platform] || 'That'
+  const howTo = 'Copy the caption and paste it in the box above, or screenshot the recipe and use photo import below.'
+  if (reason === 'no_recipe') {
+    return `This ${label} caption doesn't include the full recipe. It may say "recipe in bio" or only be spoken in the video. ${howTo}`
+  }
+  if (reason === 'parse_failed') {
+    return `We found the ${label} caption but couldn't pull a recipe from it. ${howTo}`
+  }
+  return `We couldn't read that ${label} post. It may be private or removed. ${howTo}`
+}
+
+// Long pasted text with quantities or recipe headers is a recipe to extract,
+// not an idea to generate from (e.g. a copied TikTok caption).
+function looksLikeRecipeText(s) {
+  const t = (s || '').trim()
+  if (t.length < 80) return false
+  const units = t.match(/\b\d+(?:[./]\d+)?\s*(?:cups?|c\b|tbsp|tablespoons?|tsp|teaspoons?|oz|ounces?|lbs?|pounds?|g\b|grams?|kg|ml|cloves?|cans?|pinch|sticks?)\b|[½¼¾⅓⅔]/gi) || []
+  const hasHeader = /\bingredients?\b|\bdirections\b|\binstructions\b|\bmethod\b/i.test(t)
+  return units.length >= 2 || (hasHeader && units.length >= 1)
+}
 
 const GENERATE_STATUS_MESSAGES = [
   'Thinking up a recipe…',
@@ -50,6 +96,9 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
   const [adjustInput, setAdjustInput] = useState('')
   const [adjusting, setAdjusting] = useState(false)
   const [adjustError, setAdjustError] = useState('')
+  // Link of a TikTok/IG post whose caption we couldn't read, so a recipe
+  // pasted or photographed afterwards still links back to the video.
+  const [pendingSocialUrl, setPendingSocialUrl] = useState('')
 
   const intervalRef = useRef(null)
   const successTimerRef = useRef(null)
@@ -88,12 +137,12 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
       : [...preview.tags, tag]
     )
 
-  const startStatusCycle = () => {
-    setStatusMsg(STATUS_MESSAGES[0])
+  const startStatusCycle = (messages = STATUS_MESSAGES) => {
+    setStatusMsg(messages[0])
     let idx = 0
     intervalRef.current = setInterval(() => {
-      idx = (idx + 1) % STATUS_MESSAGES.length
-      setStatusMsg(STATUS_MESSAGES[idx])
+      idx = (idx + 1) % messages.length
+      setStatusMsg(messages[idx])
     }, 1500)
   }
 
@@ -153,7 +202,7 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
         carbs_g: parseInt(result.carbs_g) || null,
         fat_g: parseInt(result.fat_g) || null,
         instructions: (result.instructions || '').split(' | ').map(s => s.trim()).filter(Boolean).join('\n'),
-        source: '',
+        source: pendingSocialUrl,
         rating: 3,
       })
       setStatus('preview')
@@ -205,6 +254,41 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
     }
   }
 
+  const handleExtractText = async () => {
+    if (!url.trim()) return
+    setStatus('loading')
+    setDescribeError('')
+    setFallbackMsg('')
+    setSuccessMsg('')
+    startStatusCycle(TEXT_STATUS_MESSAGES)
+
+    try {
+      const result = await extractRecipeFromText(url)
+      stopStatusCycle()
+      setPreview({
+        name: result.name || '',
+        ingredients: Array.isArray(result.ingredients) ? result.ingredients : [],
+        summary: result.summary || '',
+        notes: result.notes || '',
+        tags: Array.isArray(result.tags) ? result.tags.filter(t => ALLOWED_TAGS.includes(t)) : [],
+        cookTime: result.cookTime || '',
+        servings: parseInt(result.servings) || null,
+        calories: parseInt(result.calories) || null,
+        protein_g: parseInt(result.protein_g) || null,
+        carbs_g: parseInt(result.carbs_g) || null,
+        fat_g: parseInt(result.fat_g) || null,
+        instructions: (result.instructions || '').split(' | ').map(s => s.trim()).filter(Boolean).join('\n'),
+        source: pendingSocialUrl,
+        rating: 3,
+      })
+      setStatus('preview')
+    } catch (err) {
+      stopStatusCycle()
+      setDescribeError(err.message || "Couldn't find a recipe in that text.")
+      setStatus('idle')
+    }
+  }
+
   const handleAdjust = async (instructionArg) => {
     const instruction = (instructionArg ?? adjustInput).trim()
     if (!instruction || !preview || adjusting) return
@@ -246,17 +330,31 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
     setSaveError('')
     setFallbackMsg('')
     setSuccessMsg('')
-    startStatusCycle()
+    const platform = socialPlatform(url)
+    startStatusCycle(platform ? SOCIAL_STATUS_MESSAGES : STATUS_MESSAGES)
 
     // scrapeRecipeWithAI never throws — returns buildFallback on any error.
     // Auto-retry once on a non-blocked fallback (cold starts, transient timeouts).
+    // A social caption with no recipe in it won't change on retry, so skip it.
     let result = await scrapeRecipeWithAI(url.trim())
-    if (result._fallback && !result._blocked) {
+    if (result._fallback && !result._blocked && result._socialReason !== 'no_recipe') {
       await new Promise(r => setTimeout(r, 1500))
       const retry = await scrapeRecipeWithAI(url.trim())
       if (!retry._fallback) result = retry
     }
     stopStatusCycle()
+
+    // TikTok/Instagram post without a usable recipe in the caption: don't open
+    // an empty form. Clear the box so the user can paste the caption instead.
+    if (result._social && result._fallback) {
+      setPendingSocialUrl(url.trim())
+      setUrl('')
+      setPreview(null)
+      setFallbackMsg(socialFallbackMessage(result._social, result._socialReason))
+      setStatus('idle')
+      return
+    }
+    setPendingSocialUrl('')
 
     if (result._approximated) {
       setFallbackMsg(
@@ -329,7 +427,6 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
       setUrl('')
       setPreview(null)
       setStatus('idle')
-      setIngInput('')
       setFallbackMsg('')
       setSuccessMsg('Saved to Recipes!')
       successTimerRef.current = setTimeout(() => setSuccessMsg(''), 2000)
@@ -346,7 +443,6 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
     setUrl('')
     setPreview(null)
     setStatus('idle')
-    setIngInput('')
     setSaveError('')
     setFallbackMsg('')
     photoObjectUrls.forEach(u => URL.revokeObjectURL(u))
@@ -356,18 +452,28 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
     setDescribeError('')
     setAdjustInput('')
     setAdjustError('')
+    setPendingSocialUrl('')
     if (fileInputRef.current) fileInputRef.current.value = ''
     stopStatusCycle()
   }
 
-  // Route the unified field: a URL imports, anything else generates with AI.
+  // Route the unified field: a URL imports, pasted recipe text is extracted,
+  // anything else (a short idea) generates with AI.
+  const inputMode = looksLikeUrl(url) ? 'url' : looksLikeRecipeText(url) ? 'text' : 'idea'
+  const runSmart = () =>
+    inputMode === 'url' ? handleImport() : inputMode === 'text' ? handleExtractText() : handleGenerate()
+
   const handleSmartSubmit = () => {
     if (!url.trim() || status === 'loading') return
-    return looksLikeUrl(url) ? handleImport() : handleGenerate()
+    return runSmart()
   }
 
   // "Try again" in the preview re-runs whichever source produced it.
-  const handleRetry = () => (looksLikeUrl(url) ? handleImport() : handleGenerate())
+  const handleRetry = () => runSmart()
+
+  const buttonLabel = status === 'loading'
+    ? { url: 'Importing…', text: 'Reading…', idea: 'Generating…' }[inputMode]
+    : { url: 'Import', text: 'Import from text', idea: '✨ Generate with AI' }[inputMode]
 
   return (
     <div className="url-import-section">
@@ -381,7 +487,7 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
             value={url}
             onChange={e => setUrl(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSmartSubmit() } }}
-            placeholder="Paste a recipe link — or describe a dish and let AI create it (e.g. spicy Thai peanut noodles with chicken)"
+            placeholder="Paste a recipe, TikTok, or Instagram link, paste recipe text, or describe a dish for AI to create (e.g. spicy Thai peanut noodles)"
             rows={3}
             disabled={status === 'loading'}
           />
@@ -391,9 +497,7 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
               onClick={handleSmartSubmit}
               disabled={status === 'loading' || !url.trim()}
             >
-              {status === 'loading'
-                ? (looksLikeUrl(url) ? 'Importing…' : 'Generating…')
-                : (looksLikeUrl(url) ? 'Import' : '✨ Generate with AI')}
+              {buttonLabel}
             </button>
             {status === 'preview' && preview && (
               <button
@@ -407,7 +511,7 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
             )}
           </div>
           <span className="smart-import-hint">
-            Paste a link to import a recipe, or type an idea and AI will write the full recipe for you.
+            Paste a recipe site, TikTok, or Instagram link and we'll pull the recipe from the page or caption. You can also paste recipe text, or type an idea and AI will write the full recipe for you.
           </span>
         </div>
 

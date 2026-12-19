@@ -77,6 +77,51 @@ function buildFallback(url) {
   }
 }
 
+export function socialPlatformFromUrl(url) {
+  try {
+    const h = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname
+      .toLowerCase().replace(/^(www|m)\./, '')
+    if (h === 'tiktok.com' || h.endsWith('.tiktok.com')) return 'tiktok'
+    if (h === 'instagram.com' || h === 'instagr.am') return 'instagram'
+  } catch { /* not a URL */ }
+  return null
+}
+
+// Extract a recipe from pasted text (e.g. a TikTok/Instagram caption the user
+// copied). Transcribes only what's written — unlike generateRecipeFromPrompt,
+// which invents a recipe from a short idea.
+export async function extractRecipeFromText(text) {
+  const aiData = await callGroq({
+    model: AI_TEXT_MODEL,
+    temperature: 0.1,
+    max_tokens: 4000,
+    reasoning_effort: 'low',
+    response_format: { type: 'json_object' },
+    messages: [
+      {
+        role: 'system',
+        content: `You are a recipe extractor. The user pasted recipe text, often a social media video caption. Extract the recipe and return ONLY a valid JSON object with no preamble, no markdown, no backticks — raw JSON only.
+
+Text rules:
+- Ignore hashtags, decorative emojis, @mentions, and calls to action ("follow for more", "link in bio")
+- Transcribe the steps that are written, expanding shorthand into clear sentences, but never invent steps or ingredients that are not in the text
+- If there is an ingredient list but no steps, return an empty string for instructions
+- The name should be the dish name, not a hook like "You NEED to try this"
+
+${RECIPE_JSON_SCHEMA}`,
+      },
+      { role: 'user', content: `Recipe text:\n${text.trim().slice(0, 8000)}` },
+    ],
+  })
+  if (aiData.error) throw new Error(aiData.error.message)
+  const result = parseAIResponse(aiData.choices?.[0]?.message?.content ?? '')
+  if (!Array.isArray(result.ingredients) || result.ingredients.length === 0) {
+    throw new Error("Couldn't find a recipe in that text. Make sure it includes the ingredients.")
+  }
+  result.source = ''
+  return result
+}
+
 export async function scrapeRecipeWithAI(url) {
   // ── 1. Production: server fetches the real page, extracts content, runs Groq ──
   // callScrape returns null in dev (no server), falls back to AI-memory below.
@@ -87,6 +132,14 @@ export async function scrapeRecipeWithAI(url) {
       return serverResult
     }
   } catch { /* network error — fall through */ }
+
+  // ── Social posts: the recipe is in the caption. Never guess one from the
+  //    URL (TikTok/IG slugs are just IDs) — let the UI offer paste/screenshots.
+  if (serverResult?._social) return serverResult
+  const social = socialPlatformFromUrl(url)
+  if (social) {
+    return { ...buildFallback(url), name: '', _social: social, _socialReason: 'unreachable' }
+  }
 
   // ── 2. Dev only: ask Groq to recall the exact recipe from the URL ───────────
   // (In prod, callScrape already ran Groq server-side on the real page.)
