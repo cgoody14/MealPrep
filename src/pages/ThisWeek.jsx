@@ -4,7 +4,7 @@ import MealDetail from '../components/MealDetail'
 import MealForm from '../components/MealForm'
 import { getWeekRange, daysSince, getWeekStart, getRecipeSummary } from '../utils/format'
 import { scaleIngredientsByFactor } from '../utils/scaling'
-import { smsHref } from '../utils/groceryText'
+import { startGroceryShop } from '../utils/groceryText'
 
 const SCALE_OPTIONS = [
   { factor: 0.5, label: '½×' },
@@ -230,15 +230,7 @@ export default function ThisWeek({ meals, weekMeals, loading, addToWeek, removeF
 
   // "Shop Groceries" → text the trigger to the user's shopping agent, which
   // reads the actual items from Rouxlo itself.
-  const handleShopGroceries = () => {
-    const phone = (localStorage.getItem('grocery_agent_phone') || '').trim()
-    if (!phone) {
-      setShopHint('Add your grocery agent’s phone number in Settings → Grocery sync first.')
-      return
-    }
-    const trigger = localStorage.getItem('grocery_agent_trigger') || 'sync groceries'
-    window.location.href = smsHref(phone, trigger)
-  }
+  const handleShopGroceries = () => setShopHint(startGroceryShop())
 
   const handleClearWeek = async () => {
     setClearing(true)
