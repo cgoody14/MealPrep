@@ -143,6 +143,7 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
       setPreview({
         name: result.name || '',
         ingredients: Array.isArray(result.ingredients) ? result.ingredients : [],
+        summary: result.summary || '',
         notes: result.notes || '',
         tags: Array.isArray(result.tags) ? result.tags.filter(t => ALLOWED_TAGS.includes(t)) : [],
         cookTime: result.cookTime || '',
@@ -183,6 +184,7 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
       setPreview({
         name: result.name || '',
         ingredients: Array.isArray(result.ingredients) ? result.ingredients : [],
+        summary: result.summary || '',
         notes: result.notes || '',
         tags: Array.isArray(result.tags) ? result.tags.filter(t => ALLOWED_TAGS.includes(t)) : [],
         cookTime: result.cookTime || '',
@@ -214,6 +216,7 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
         ...prev,
         name: result.name || prev.name,
         ingredients: Array.isArray(result.ingredients) ? result.ingredients : prev.ingredients,
+        summary: result.summary ?? prev.summary,
         notes: result.notes ?? prev.notes,
         tags: Array.isArray(result.tags) ? result.tags.filter(t => ALLOWED_TAGS.includes(t)) : prev.tags,
         cookTime: result.cookTime || prev.cookTime,
@@ -270,6 +273,7 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
     setPreview({
       name: result.name || '',
       ingredients: Array.isArray(result.ingredients) ? result.ingredients : [],
+      summary: result.summary || '',
       notes: result.notes || '',
       tags: Array.isArray(result.tags)
         ? result.tags.filter(t => ALLOWED_TAGS.includes(t))
@@ -308,6 +312,7 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
         last_made: null,
         times_made: 0,
         ingredients: preview.ingredients,
+        summary: preview.summary || '',
         notes: preview.notes,
         instructions: preview.instructions || '',
         cook_time: preview.cookTime || '',
@@ -575,6 +580,18 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
             <div className="form-hint">Tap ✕ to remove one. To add or change ingredients, use <strong>✨ Adjust with AI</strong> at the top.</div>
           </div>
 
+          {/* Editable summary */}
+          <div className="import-section">
+            <div className="import-section-label">Summary</div>
+            <textarea
+              className="form-textarea"
+              value={preview.summary || ''}
+              onChange={e => setField('summary', e.target.value)}
+              placeholder="A sentence or two about the dish…"
+              rows={2}
+            />
+          </div>
+
           {/* Editable notes */}
           <div className="import-section">
             <div className="import-section-label">Notes</div>
@@ -582,7 +599,7 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
               className="form-textarea"
               value={preview.notes}
               onChange={e => setField('notes', e.target.value)}
-              placeholder="Description, tips, or notes…"
+              placeholder="Tips or notes…"
               rows={3}
             />
           </div>

@@ -20,6 +20,7 @@ const emptyMeal = {
   rating: 3,
   last_made: new Date().toISOString().split('T')[0],
   ingredients: [],
+  summary: '',
   notes: '',
   instructions: '',
   tags: [],
@@ -74,6 +75,7 @@ export default function MealForm({ initial, onSave, onClose, existingMeals = [] 
         {
           name: form.name,
           ingredients: form.ingredients,
+          summary: form.summary,
           notes: form.notes,
           tags: form.tags,
           cookTime: form.cook_time,
@@ -90,6 +92,7 @@ export default function MealForm({ initial, onSave, onClose, existingMeals = [] 
         ...f,
         name: result.name || f.name,
         ingredients: Array.isArray(result.ingredients) ? result.ingredients : f.ingredients,
+        summary: result.summary ?? f.summary,
         notes: result.notes ?? f.notes,
         tags: Array.isArray(result.tags) ? result.tags.filter(t => ALL_TAGS.includes(t)) : f.tags,
         cook_time: result.cookTime || f.cook_time,
@@ -195,6 +198,7 @@ export default function MealForm({ initial, onSave, onClose, existingMeals = [] 
         last_made: form.last_made || null,
         times_made: form.times_made !== '' ? Math.max(0, Number(form.times_made)) : 0,
         ingredients: form.ingredients,
+        summary: (form.summary || '').trim(),
         notes: form.notes.trim(),
         instructions: form.instructions.trim(),
         tags: form.tags,
@@ -381,6 +385,17 @@ export default function MealForm({ initial, onSave, onClose, existingMeals = [] 
               <div className="form-hint">No ingredients yet.</div>
             )}
             <div className="form-hint">Tap ✕ to remove one. To add or change ingredients, use <strong>✨ Adjust with AI</strong> at the top.</div>
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Summary</label>
+            <textarea
+              className="form-textarea"
+              value={form.summary || ''}
+              onChange={e => set('summary', e.target.value)}
+              placeholder="A sentence or two about the dish…"
+              rows={2}
+            />
           </div>
 
           <div className="form-group">

@@ -101,6 +101,13 @@ export default function MealDetail({ meal, onClose, inWeek, onAddToWeek, onDelet
             <Stars rating={meal.rating} size="lg" />
           </div>
 
+          {meal.summary && (
+            <div className="detail-section detail-summary">
+              <div className="detail-section-label">Summary</div>
+              <p className="detail-summary-text">{meal.summary}</p>
+            </div>
+          )}
+
           <div className="detail-stats">
             <div className="stat-box">
               <div className="stat-value">{meal.times_made}×</div>
@@ -248,14 +255,14 @@ export default function MealDetail({ meal, onClose, inWeek, onAddToWeek, onDelet
               {newCount > 0 && (
                 <div className="ing-new-label">✦ added or adjusted</div>
               )}
-              <div className="chip-row">
+              <ul className="ingredient-list">
                 {displayIngredients.map((ing, i) => (
-                  <span key={i} className={`chip${i < newCount ? ' chip-new' : ''}`}>
-                    {i < newCount && <span className="chip-new-dot" aria-hidden="true">✦</span>}
+                  <li key={i} className={`ingredient-item${i < newCount ? ' ingredient-item-new' : ''}`}>
                     {ing}
-                  </span>
+                    {i < newCount && <span className="chip-new-dot" aria-label="added or adjusted"> ✦</span>}
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           )}
 

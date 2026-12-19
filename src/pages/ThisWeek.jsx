@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import Stars from '../components/Stars'
 import MealDetail from '../components/MealDetail'
 import MealForm from '../components/MealForm'
-import { getWeekRange, daysSince, getWeekStart } from '../utils/format'
+import { getWeekRange, daysSince, getWeekStart, getRecipeSummary } from '../utils/format'
 import { scaleIngredientsByFactor } from '../utils/scaling'
 import { smsHref } from '../utils/groceryText'
 
@@ -80,6 +80,7 @@ function WeekMealCard({ wm, onRemove, onMarkMade, markingId, onOpenDetail, onDay
     onAdjustCount?.(m.id, next, update)
   }
   const displayIngredients = scaleIngredientsByFactor(m.ingredients || [], factor)
+  const summary = getRecipeSummary(m)
 
   const togglePanel = (panel) =>
     setOpenPanel(prev => prev === panel ? undefined : panel)
@@ -141,16 +142,7 @@ function WeekMealCard({ wm, onRemove, onMarkMade, markingId, onOpenDetail, onDay
           </div>
         )}
 
-        {m.ingredients?.length > 0 && (
-          <div className="chip-row">
-            {displayIngredients.slice(0, 4).map((ing, i) => (
-              <span key={i} className="chip">{ing}</span>
-            ))}
-            {m.ingredients.length > 4 && (
-              <span className="chip chip-more">+{m.ingredients.length - 4} more</span>
-            )}
-          </div>
-        )}
+        {summary && <p className="meal-summary">{summary}</p>}
 
         {m.tags?.length > 0 && (
           <div className="tag-row">
@@ -179,9 +171,9 @@ function WeekMealCard({ wm, onRemove, onMarkMade, markingId, onOpenDetail, onDay
 
         {openPanel === 'ing' && m.ingredients?.length > 0 && (
           <div className="week-card-expandable" onClick={e => e.stopPropagation()}>
-            <div className="chip-row">
-              {displayIngredients.map((ing, i) => <span key={i} className="chip">{ing}</span>)}
-            </div>
+            <ul className="ingredient-list">
+              {displayIngredients.map((ing, i) => <li key={i} className="ingredient-item">{ing}</li>)}
+            </ul>
           </div>
         )}
 

@@ -88,6 +88,7 @@ export function useMeals() {
       // Snapshot the as-imported ingredients so later additions/edits can be
       // highlighted as "new" in the recipe view. Never updated after creation.
       original_ingredients: meal.ingredients ?? [],
+      summary: meal.summary ?? '',
       notes: meal.notes ?? '',
       tags: meal.tags ?? [],
       source: meal.source ?? '',

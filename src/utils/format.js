@@ -24,3 +24,17 @@ export function getWeekRange() {
   const fmt = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   return `${fmt(sunday)} – ${fmt(saturday)}`;
 }
+
+// Short blurb for recipe cards/previews: the recipe's `summary`, falling back
+// to `notes`, then the first instruction step.
+export function getRecipeSummary(meal, max = 140) {
+  const firstStep = (meal?.instructions || '')
+    .split(/ \| |\n/)
+    .map(s => s.replace(/^\d+\.\s*/, '').trim())
+    .find(Boolean)
+  const text = (meal?.summary || '').trim() || (meal?.notes || '').trim() || firstStep || ''
+  if (text.length <= max) return text
+  const cut = text.slice(0, max)
+  const lastSpace = cut.lastIndexOf(' ')
+  return (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).replace(/[\s,.;:]+$/, '') + '…'
+}
