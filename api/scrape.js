@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { AI_TEXT_MODEL } from '../src/lib/aiModels.js'
+import { detectSocialPlatform, getSocialCaption, captionLooksLikeRecipe } from './_lib/social.js'
 
 // Same schema as recipeAgent.js — defines the JSON shape Groq must return
 const RECIPE_JSON_SCHEMA = `Exactly this shape:
@@ -173,6 +174,75 @@ function buildFallback(url, blocked = false) {
   }
 }
 
+function socialFallback(platform, reason, author = '') {
+  const label = platform === 'tiktok' ? 'TikTok' : 'Instagram'
+  return {
+    name: author ? `${label} recipe from @${author.replace(/^@/, '')}` : `${label} recipe`,
+    ingredients: [], summary: '', notes: '', tags: [], cookTime: '', servings: 0,
+    calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, instructions: '',
+    _fallback: true, _social: platform, _socialReason: reason,
+  }
+}
+
+async function callGroqForRecipe(systemContent, userContent) {
+  const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${process.env.GROQ_API_KEY}`,
+    },
+    body: JSON.stringify({
+      model: AI_TEXT_MODEL,
+      temperature: 0.1,
+      max_tokens: 4000,
+      reasoning_effort: 'low',
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: systemContent },
+        { role: 'user', content: userContent },
+      ],
+    }),
+  })
+  const groqData = await groqRes.json()
+  if (groqData.error) throw new Error(groqData.error.message)
+  return parseAIResponse(groqData.choices?.[0]?.message?.content ?? '')
+}
+
+// Reasons: 'unreachable' (couldn't read the post), 'no_recipe' (caption has
+// no ingredients, e.g. "recipe in bio"), 'parse_failed' (Groq error).
+async function importFromSocialCaption(platform, url) {
+  let caption = '', author = ''
+  try {
+    ({ caption, author } = await getSocialCaption(platform, url))
+  } catch { /* handled below */ }
+
+  if (!caption) return socialFallback(platform, 'unreachable', author)
+  if (!captionLooksLikeRecipe(caption)) return socialFallback(platform, 'no_recipe', author)
+
+  const label = platform === 'tiktok' ? 'TikTok' : 'Instagram'
+  try {
+    const result = await callGroqForRecipe(
+      `You are a recipe extractor. The text below is the caption of a ${label} cooking video. Extract the recipe written in the caption and return ONLY a valid JSON object with no preamble, no markdown, no backticks — raw JSON only.
+
+Caption rules:
+- Ignore hashtags, emojis used as decoration, @mentions, and calls to action ("follow for more", "link in bio")
+- Captions are often terse: transcribe the steps that are written, expanding shorthand into clear sentences, but never invent steps or ingredients that are not in the caption
+- If the caption has an ingredient list but no steps, return an empty string for instructions
+- If the caption does not contain an actual recipe, return an empty ingredients array
+- The name should be the dish name, not the creator's name or a hook like "You NEED to try this"
+
+${RECIPE_JSON_SCHEMA}`,
+      `Source URL: ${url}${author ? `\nCreator: @${author.replace(/^@/, '')}` : ''}\n\nCaption:\n${caption.slice(0, 8000)}`,
+    )
+    if (!Array.isArray(result.ingredients) || result.ingredients.length === 0) {
+      return socialFallback(platform, 'no_recipe', author)
+    }
+    return { ...result, _social: platform }
+  } catch {
+    return socialFallback(platform, 'parse_failed', author)
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' })
@@ -199,6 +269,12 @@ export default async function handler(req, res) {
     if (!['http:', 'https:'].includes(parsedUrl.protocol)) throw new Error()
   } catch {
     return res.status(400).json({ error: 'Invalid URL' })
+  }
+
+  // ── Social posts (TikTok / Instagram): parse the caption, not the page ────
+  const platform = detectSocialPlatform(parsedUrl.hostname)
+  if (platform) {
+    return res.status(200).json(await importFromSocialCaption(platform, url))
   }
 
   // ── Step 1: Fetch the actual page ───────────────────────────────────────────
