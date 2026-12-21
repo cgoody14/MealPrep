@@ -52,6 +52,9 @@ function socialFallbackMessage(platform, reason) {
   if (reason === 'parse_failed') {
     return `We found the ${label} caption but couldn't pull a recipe from it. ${howTo}`
   }
+  if (platform === 'instagram') {
+    return "Instagram doesn't let apps read post captions yet. Screenshot the caption and use photo import below, or copy the caption text and paste it in the box above."
+  }
   return `We couldn't read that ${label} post. It may be private or removed. ${howTo}`
 }
 
@@ -487,7 +490,7 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
             value={url}
             onChange={e => setUrl(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSmartSubmit() } }}
-            placeholder="Paste a recipe, TikTok, or Instagram link, paste recipe text, or describe a dish for AI to create (e.g. spicy Thai peanut noodles)"
+            placeholder="Paste a recipe or TikTok link, paste recipe text, or describe a dish for AI to create (e.g. spicy Thai peanut noodles)"
             rows={3}
             disabled={status === 'loading'}
           />
@@ -511,7 +514,7 @@ export default function UrlImportBar({ onImport, reimportUrl, onReimportConsumed
             )}
           </div>
           <span className="smart-import-hint">
-            Paste a recipe site, TikTok, or Instagram link and we'll pull the recipe from the page or caption. You can also paste recipe text, or type an idea and AI will write the full recipe for you.
+            Paste a recipe site or TikTok link and we'll pull the recipe from the page or caption. You can also paste recipe text, or type an idea and AI will write the full recipe for you.
           </span>
         </div>
 

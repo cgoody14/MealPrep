@@ -4,8 +4,6 @@
 
 const BROWSER_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
-// Meta serves Open Graph tags (incl. the caption) to its own link-preview crawler.
-const PREVIEW_UA = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)'
 
 export function detectSocialPlatform(hostname) {
   const h = (hostname || '').toLowerCase().replace(/^www\./, '').replace(/^m\./, '')
@@ -42,8 +40,10 @@ function metaContent(html, prop) {
 }
 
 // ── TikTok ────────────────────────────────────────────────────────────────────
-// 1. Public oEmbed endpoint: no login or token; `title` is the video caption.
-// 2. Fallback: the video page's embedded rehydration JSON has the full `desc`.
+// 1. Public oEmbed endpoint: no login or token; `title` was the caption, but
+//    as of Dec 2026 it often comes back without title/author.
+// 2. The video page's embedded rehydration JSON has the full `desc` (verified
+//    working Dec 2026).
 async function getTikTokCaption(url) {
   let canonical = url
   // Short links (vm.tiktok.com/…, tiktok.com/t/…) redirect to the full video URL.
@@ -80,6 +80,10 @@ async function getTikTokCaption(url) {
           const desc = JSON.parse(`"${m[1]}"`).trim()
           if (desc.length > caption.length) caption = desc
         }
+        if (!author) {
+          const a = html.match(/"author":\{[^}]*?"uniqueId":"([^"]+)"/)
+          if (a) author = a[1]
+        }
         if (!caption) caption = metaContent(html, 'og:description')
       }
     } catch { /* keep what we have */ }
@@ -89,9 +93,12 @@ async function getTikTokCaption(url) {
 }
 
 // ── Instagram ─────────────────────────────────────────────────────────────────
-// Official oEmbed needs a Meta app token. Without one we try:
-// 1. The public embed page (/p/CODE/embed/captioned/), which renders the caption.
-// 2. The post page's og:description, served to link-preview crawlers.
+// 1. Official Meta oEmbed, when META_OEMBED_TOKEN ("APP_ID|CLIENT_TOKEN" of a
+//    Meta app with the oEmbed Read feature) is set. The caption is inside the
+//    returned embed HTML.
+// 2. Without a token: the public embed page (/p/CODE/embed/captioned/). As of
+//    Dec 2026 this returns a JS-only shell with no caption from server IPs, so
+//    expect it to fail and the UI to offer paste / screenshot instead.
 function instagramShortcode(url) {
   const m = url.match(/instagram\.com\/(?:[^/]+\/)?(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i)
   return m ? m[1] : null
@@ -103,9 +110,33 @@ function stripHtml(html) {
   ).replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim()
 }
 
+async function getInstagramCaptionViaOembed(code) {
+  const token = process.env.META_OEMBED_TOKEN
+  if (!token) return null
+  try {
+    const postUrl = `https://www.instagram.com/p/${code}/`
+    const r = await fetchWithTimeout(
+      `https://graph.facebook.com/v21.0/instagram_oembed?url=${encodeURIComponent(postUrl)}` +
+      `&omitscript=true&access_token=${encodeURIComponent(token)}`)
+    if (!r.ok) return null
+    const data = await r.json()
+    // Embed HTML: <blockquote …><div>…<p>CAPTION</p>…<p>A post shared by …</p>
+    const html = data.html || ''
+    const paras = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)].map(m => stripHtml(m[1]))
+    const caption = paras.filter(t => !/^A post shared by/i.test(t)).sort((a, b) => b.length - a.length)[0] || data.title || ''
+    const authorMatch = html.match(/A post shared by[^@(]*\(@([\w.]+)\)/i)
+    return { caption: caption.trim(), author: authorMatch ? authorMatch[1] : '' }
+  } catch {
+    return null
+  }
+}
+
 async function getInstagramCaption(url) {
   const code = instagramShortcode(url)
   if (!code) return { caption: '', author: '' }
+
+  const viaOembed = await getInstagramCaptionViaOembed(code)
+  if (viaOembed?.caption) return viaOembed
 
   try {
     const r = await fetchWithTimeout(`https://www.instagram.com/p/${code}/embed/captioned/`, {
@@ -123,22 +154,7 @@ async function getInstagramCaption(url) {
         if (caption) return { caption, author }
       }
     }
-  } catch { /* try og tags */ }
-
-  try {
-    const r = await fetchWithTimeout(`https://www.instagram.com/p/${code}/`, {
-      headers: { 'User-Agent': PREVIEW_UA, 'Accept-Language': 'en-US,en;q=0.5' },
-    })
-    if (r.ok) {
-      const html = await r.text()
-      let desc = metaContent(html, 'og:description') || metaContent(html, 'description')
-      // Format: `123 likes, 4 comments - user on May 1, 2025: "caption…".`
-      const q = desc.match(/:\s*"([\s\S]*)"\.?\s*$/)
-      if (q) desc = q[1]
-      const author = (metaContent(html, 'og:title').match(/^(.*?) on Instagram/i) || [])[1] || ''
-      return { caption: desc.trim(), author }
-    }
-  } catch { /* nothing worked */ }
+  } catch { /* fall through */ }
 
   return { caption: '', author: '' }
 }
